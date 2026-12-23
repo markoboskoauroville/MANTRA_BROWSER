@@ -4,7 +4,7 @@
 import AppKit
 import SwiftUI
 
-let VERSION = 1
+let VERSION = 2
 let APP_NAME = "Mantra Browser (Mantra)"
 
 // Started from main.swift (Chromium needs its own start and message loop).
@@ -38,8 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, CEFW
         w.titlebarAppearsTransparent = true
         w.minSize = NSSize(width: 420, height: 320)
         w.delegate = self
-        if !w.setFrameUsingName("MantraBrowser") { w.center() }
-        w.setFrameAutosaveName("MantraBrowser")
+        Screens.open(w, name: "MantraBrowser")
 
         let corner = NSTitlebarAccessoryViewController()
         corner.layoutAttribute = .trailing
@@ -72,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, CEFW
         let d = UserDefaults.standard
         d.set(p.address, forKey: "address"); d.set(p.title, forKey: "title")
         window.title = p.title ?? "Settings"
-        Screens.place(window)
+        Screens.beforeShow(window)
         window.makeKeyAndOrderFront(nil)
         web.load(p.address)
     }
