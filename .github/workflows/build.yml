@@ -1,0 +1,43 @@
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  APP: "Mantra Browser (Mantra)"
+  VERSION_FILE: app/App.swift
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve CEF
+        id: cef
+        run: python3 cef/tools/resolve_cef.py >> "$GITHUB_OUTPUT"; cat "$GITHUB_OUTPUT"
+      - name: Restore CEF
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/cef-dist
+          key: cef-macosarm64-${{ steps.cef.outputs.version }}-wrapper1
+      - name: CEF distribution + libcef_dll_wrapper
+        run: ./cef/fetch_cef.sh "${{ steps.cef.outputs.file }}" "${{ steps.cef.outputs.sha1 }}" "$HOME/cef-dist"
+      - name: Save CEF
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/cef-dist
+          key: cef-macosarm64-${{ steps.cef.outputs.version }}-wrapper1
+      - name: Build
+        run: SIGN=- CEF_ROOT="$HOME/cef-dist/root" ./build.sh
+      - name: Pack
+        run: cd build && ditto -c -k --sequesterRsrc --keepParent "$APP.app" app.zip && ls -la app.zip
+      - name: Release (Latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^let VERSION = \([0-9]*\)/\1/p' "$VERSION_FILE")
+          if gh release view "v$V" >/dev/null 2>&1; then gh release upload "v$V" build/app.zip --clobber
+          else gh release create "v$V" build/app.zip --target "$GITHUB_SHA" --latest --title "$APP v$V" --notes "$(git log -1 --format=%s)"; fi
